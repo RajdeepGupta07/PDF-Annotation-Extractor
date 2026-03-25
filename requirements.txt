@@ -1,0 +1,6 @@
+flask
+pikepdf
+pypdfium2
+pytesseract
+Pillow
+werkzeug
