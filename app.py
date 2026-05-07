@@ -2,17 +2,14 @@
 PDF Annotation Extractor — Flask app
 pikepdf + pypdfium2 + Tesseract OCR (Bengali + English)
 
-TYPE column shows the comment/label text linked to each annotation (e.g. "FAC").
-If no comment is linked, TYPE is blank.
+Supports:
+  - Single PDF upload
+  - Folder upload (multiple PDFs at once)
 
-Label detection uses four methods (in priority order):
-  1. /Contents directly on the markup annotation (Acrobat inline comment)
-  2. /IRT reverse-lookup (sticky note replies to markup via In Reply To)
-  3. Spatial proximity (sticky note rect within 80 pt of markup rect)
-  4. Array adjacency (sticky note immediately before/after markup in /Annots)
+Output columns: filename, page, label, text
 """
 
-import os, io, re, csv, json
+import os, io, re, csv, json, zipfile, tempfile
 import numpy as np
 import pikepdf
 import pypdfium2 as pdfium
@@ -34,22 +31,18 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 # ── Flask ──────────────────────────────────────────────────────────────────────
 app = Flask(__name__)
 app.secret_key = "pdf-annotator-secret-key"
-app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 500 * 1024 * 1024   # 500 MB for folder uploads
 ALLOWED_EXTENSIONS = {"pdf"}
 
 def allowed_file(f: str) -> bool:
     return "." in f and f.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 # ── Constants ──────────────────────────────────────────────────────────────────
-MARKUP_SUBTYPES = {"/Highlight", "/Underline", "/Squiggly", "/StrikeOut", "/FreeText"}
-
-RENDER_DPI   = 300
-RENDER_SCALE = RENDER_DPI / 72.0
-V_PAD = 4    # vertical padding in PDF points
-H_PAD = 2    # horizontal padding in PDF points (minimal — prevents adjacent text bleed)
-
-# Max distance (in PDF points) between a sticky note and a markup rect
-# for them to be considered linked by proximity
+MARKUP_SUBTYPES  = {"/Highlight", "/Underline", "/Squiggly", "/StrikeOut", "/FreeText"}
+RENDER_DPI       = 300
+RENDER_SCALE     = RENDER_DPI / 72.0
+V_PAD            = 4
+H_PAD            = 2
 PROXIMITY_MARGIN = 80
 
 
@@ -138,41 +131,29 @@ def ocr_image(img: Image.Image, single_line: bool = True) -> str:
                     candidates.append(t)
             except Exception:
                 continue
-    if not candidates:
-        return ""
-    return max(candidates, key=len)
+    return max(candidates, key=len) if candidates else ""
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# ANNOTATION LABEL DETECTION
+# LABEL DETECTION
 # ══════════════════════════════════════════════════════════════════════════════
 
-def get_rect(annot: pikepdf.Dictionary) -> list | None:
-    """Return [x0, y0, x1, y1] from annotation /Rect, or None."""
+def get_rect(annot) -> list | None:
     try:
         r = annot.get("/Rect")
-        if r:
-            return [float(v) for v in r]
+        return [float(v) for v in r] if r else None
     except Exception:
-        pass
-    return None
+        return None
 
 
-def rects_are_near(rect_a: list, rect_b: list, margin: float) -> bool:
-    """
-    Return True if rect_a and rect_b overlap or are within `margin` PDF points
-    of each other (in both X and Y).
-    """
-    ax0, ay0, ax1, ay1 = rect_a
-    bx0, by0, bx1, by1 = rect_b
-    # Expand rect_b by margin
-    bx0 -= margin; by0 -= margin
-    bx1 += margin; by1 += margin
-    return not (ax1 < bx0 or ax0 > bx1 or ay1 < by0 or ay0 > by1)
+def rects_are_near(a: list, b: list, margin: float) -> bool:
+    ax0,ay0,ax1,ay1 = a
+    bx0,by0,bx1,by1 = b
+    bx0-=margin; by0-=margin; bx1+=margin; by1+=margin
+    return not (ax1<bx0 or ax0>bx1 or ay1<by0 or ay0>by1)
 
 
 def resolve_obj(ref):
-    """Dereference a pikepdf indirect reference to a Dictionary."""
     try:
         if isinstance(ref, pikepdf.Dictionary):
             return ref
@@ -183,104 +164,61 @@ def resolve_obj(ref):
 
 
 def build_label_maps(annots_raw: list):
-    """
-    Pre-process the full /Annots array to build two label-lookup structures:
-
-    irt_map   : {markup_objgen → label_text}
-                from /Text annotations that have /IRT pointing to a markup.
-
-    text_pool : list of {"rect", "contents", "idx"} for /Text annotations
-                that are NOT linked via /IRT (standalone sticky notes).
-                Used for proximity and adjacency matching.
-
-    Also returns a set of indices occupied by linked /Text annotations
-    so they are not matched again by proximity.
-    """
     irt_map   = {}
     text_pool = []
-    linked_text_indices = set()
-
+    linked    = set()
     for idx, ref in enumerate(annots_raw):
         a = resolve_obj(ref)
-        if a is None:
+        if a is None or str(a.get("/Subtype","")) != "/Text":
             continue
-        if str(a.get("/Subtype", "")) != "/Text":
-            continue
-
-        contents = str(a.get("/Contents", "")).strip()
+        contents = str(a.get("/Contents","")).strip()
         if not contents:
             continue
-
         irt_ref = a.get("/IRT")
         if irt_ref is not None:
             try:
-                target_id = irt_ref.objgen if hasattr(irt_ref, "objgen") else None
-                if target_id:
-                    irt_map[target_id] = contents
-                    linked_text_indices.add(idx)
+                tid = irt_ref.objgen if hasattr(irt_ref,"objgen") else None
+                if tid:
+                    irt_map[tid] = contents
+                    linked.add(idx)
                     continue
             except Exception:
                 pass
-
-        # Not linked via IRT — add to pool for proximity/adjacency matching
         rect = get_rect(a)
         if rect:
             text_pool.append({"rect": rect, "contents": contents, "idx": idx})
+    return irt_map, text_pool, linked
 
-    return irt_map, text_pool, linked_text_indices
 
-
-def get_label(annot_ref, annot: pikepdf.Dictionary,
-              markup_idx: int,
-              irt_map: dict,
-              text_pool: list,
-              used_text_indices: set) -> str:
-    """
-    Find the comment/label text for a markup annotation using four methods:
-
-    1. /Contents on the markup itself          (Acrobat inline comment)
-    2. /IRT reverse-lookup                     (reply thread)
-    3. Spatial proximity from text_pool        (sticky note near markup)
-    4. Array adjacency from text_pool          (sticky note adjacent in array)
-
-    Returns the label string, or "" if nothing is found.
-    Marks matched pool entries as used so they aren't reused.
-    """
-
-    # ── Method 1: /Contents directly on the markup ─────────────────────────
-    contents = str(annot.get("/Contents", "")).strip()
-    if contents:
-        return contents
-
-    # ── Method 2: /IRT reverse-lookup ─────────────────────────────────────
+def get_label(annot_ref, annot, markup_idx, irt_map, text_pool, used) -> str:
+    # 1. /Contents on markup
+    c = str(annot.get("/Contents","")).strip()
+    if c:
+        return c
+    # 2. /IRT reverse lookup
     try:
-        obj_id = annot_ref.objgen if hasattr(annot_ref, "objgen") else None
-        if obj_id and obj_id in irt_map:
-            return irt_map[obj_id]
+        oid = annot_ref.objgen if hasattr(annot_ref,"objgen") else None
+        if oid and oid in irt_map:
+            return irt_map[oid]
     except Exception:
         pass
-
-    # ── Methods 3 & 4: use text_pool (unlinked sticky notes) ──────────────
     markup_rect = get_rect(annot)
-    if markup_rect is None or not text_pool:
+    if not markup_rect or not text_pool:
         return ""
-
-    # Method 3: spatial proximity
-    for entry in text_pool:
-        if entry["idx"] in used_text_indices:
+    # 3. Spatial proximity
+    for e in text_pool:
+        if e["idx"] in used:
             continue
-        if rects_are_near(entry["rect"], markup_rect, PROXIMITY_MARGIN):
-            used_text_indices.add(entry["idx"])
-            return entry["contents"]
-
-    # Method 4: array adjacency (sticky note within ±2 positions in /Annots)
-    for entry in text_pool:
-        if entry["idx"] in used_text_indices:
+        if rects_are_near(e["rect"], markup_rect, PROXIMITY_MARGIN):
+            used.add(e["idx"])
+            return e["contents"]
+    # 4. Array adjacency
+    for e in text_pool:
+        if e["idx"] in used:
             continue
-        if abs(entry["idx"] - markup_idx) <= 2:
-            used_text_indices.add(entry["idx"])
-            return entry["contents"]
-
+        if abs(e["idx"] - markup_idx) <= 2:
+            used.add(e["idx"])
+            return e["contents"]
     return ""
 
 
@@ -290,26 +228,22 @@ def get_label(annot_ref, annot: pikepdf.Dictionary,
 
 def quads_to_rects(qp: list) -> list:
     rects = []
-    for i in range(0, len(qp) - 7, 8):
-        xs = qp[i : i + 8 : 2]
-        ys = qp[i + 1 : i + 8 : 2]
+    for i in range(0, len(qp)-7, 8):
+        xs = qp[i:i+8:2]; ys = qp[i+1:i+8:2]
         rects.append((min(xs), min(ys), max(xs), max(ys)))
     return rects
 
 
-def extract_markup_text(full_img, annot: pikepdf.Dictionary,
-                         page_height: float) -> str:
+def extract_markup_text(full_img, annot, page_height: float) -> str:
     rect_obj = annot.get("/Rect")
     annot_h  = float(rect_obj[3]) - float(rect_obj[1]) if rect_obj else 0
 
-    # Strategy 1: QuadPoints — strict X bounds, prevents adjacent text bleed
     quad_obj = annot.get("/QuadPoints")
     if quad_obj and len(quad_obj) >= 8:
-        qp     = [float(v) for v in quad_obj]
-        rects  = quads_to_rects(qp)
+        qp = [float(v) for v in quad_obj]
         chunks = []
-        for (x0, y0, x1, y1) in rects:
-            region = do_crop(full_img, pdf_to_img_box(x0, y0, x1, y1, page_height))
+        for (x0,y0,x1,y1) in quads_to_rects(qp):
+            region = do_crop(full_img, pdf_to_img_box(x0,y0,x1,y1,page_height))
             if region:
                 t = ocr_image(region, single_line=True)
                 if t:
@@ -317,29 +251,27 @@ def extract_markup_text(full_img, annot: pikepdf.Dictionary,
         if chunks:
             return " ".join(chunks)
 
-    # Strategy 2: /Rect fallback
     if rect_obj:
-        x0, y0, x1, y1 = [float(v) for v in rect_obj]
-        region = do_crop(full_img, pdf_to_img_box(x0, y0, x1, y1, page_height))
+        x0,y0,x1,y1 = [float(v) for v in rect_obj]
+        region = do_crop(full_img, pdf_to_img_box(x0,y0,x1,y1,page_height))
         if region:
-            t = ocr_image(region, single_line=annot_h <= 25)
-            if t:
-                return t
+            return ocr_image(region, single_line=annot_h<=25)
 
     return ""
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# MAIN EXTRACTION
+# CORE EXTRACTION — single PDF
 # ══════════════════════════════════════════════════════════════════════════════
 
-def extract_annotations(pdf_path: str) -> list:
+def extract_annotations(pdf_path: str, filename: str = None) -> list:
     """
-    Extract all markup annotations from the PDF.
-    Returns list of dicts: {page, label, text}
-      label = comment/label text (e.g. "FAC") or "" if none attached
-      text  = OCR'd content of the highlighted/underlined region
+    Extract all markup annotations from one PDF.
+    Returns list of dicts: {filename, page, label, text}
     """
+    if filename is None:
+        filename = os.path.basename(pdf_path)
+
     annotations = []
     doc_pk     = pikepdf.open(pdf_path)
     doc_pdfium = pdfium.PdfDocument(pdf_path)
@@ -354,11 +286,9 @@ def extract_annotations(pdf_path: str) -> list:
         page_height = float(page_pk.mediabox[3])
         annots_raw  = list(page_pk["/Annots"])
 
-        # Build label lookup structures for this page
         irt_map, text_pool, _ = build_label_maps(annots_raw)
-        used_text_indices = set()
+        used = set()
 
-        # Render page image once — reused for all annotations
         bitmap   = page_pdfium.render(scale=RENDER_SCALE)
         full_img = bitmap.to_pil()
 
@@ -367,33 +297,20 @@ def extract_annotations(pdf_path: str) -> list:
             if annot is None:
                 continue
             try:
-                subtype = str(annot.get("/Subtype", ""))
-
-                # Skip sticky notes — they are labels, not content rows
-                if subtype == "/Text":
+                subtype = str(annot.get("/Subtype",""))
+                if subtype == "/Text" or subtype not in MARKUP_SUBTYPES:
                     continue
 
-                # Skip unsupported types
-                if subtype not in MARKUP_SUBTYPES:
-                    continue
-
-                # Get label (comment text) for this annotation
-                label = get_label(
-                    annot_ref, annot,
-                    markup_idx,
-                    irt_map, text_pool,
-                    used_text_indices,
-                )
-
-                # OCR the annotated region
-                text = extract_markup_text(full_img, annot, page_height)
+                label = get_label(annot_ref, annot, markup_idx,
+                                  irt_map, text_pool, used)
+                text  = extract_markup_text(full_img, annot, page_height)
 
                 annotations.append({
-                    "page" : page_idx + 1,
-                    "label": label,
-                    "text" : text,
+                    "filename": filename,
+                    "page"    : page_idx + 1,
+                    "label"   : label,
+                    "text"    : text,
                 })
-
             except Exception:
                 continue
 
@@ -407,12 +324,39 @@ def extract_annotations(pdf_path: str) -> list:
 # ══════════════════════════════════════════════════════════════════════════════
 
 def save_files(annotations: list) -> None:
+    """
+    Save annotations to CSV and JSON.
+
+    CSV  — flat table: filename, page, label, text  (UTF-8 BOM for Excel)
+    JSON — nested by filename:
+           {
+             "1234.pdf": [
+               {"page": 1, "label": "FAC", "text": "..."},
+               ...
+             ],
+             "5678.pdf": [ ... ]
+           }
+    """
+    # ── CSV: flat table ────────────────────────────────────────────────────
     with open(CSV_PATH, "w", newline="", encoding="utf-8-sig") as f:
-        w = csv.DictWriter(f, fieldnames=["page", "label", "text"])
+        w = csv.DictWriter(f, fieldnames=["filename", "page", "label", "text"])
         w.writeheader()
         w.writerows(annotations)
+
+    # ── JSON: grouped by filename ──────────────────────────────────────────
+    grouped = {}
+    for ann in annotations:
+        fname = ann["filename"]
+        if fname not in grouped:
+            grouped[fname] = []
+        grouped[fname].append({
+            "page" : ann["page"],
+            "label": ann["label"],
+            "text" : ann["text"],
+        })
+
     with open(JSON_PATH, "w", encoding="utf-8") as f:
-        json.dump(annotations, f, ensure_ascii=False, indent=2)
+        json.dump(grouped, f, ensure_ascii=False, indent=2)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -421,32 +365,58 @@ def save_files(annotations: list) -> None:
 
 @app.route("/", methods=["GET", "POST"])
 def index():
-    annotations = None
-    error = None
+    annotations  = None
+    error        = None
+    processed    = []   # list of filenames processed
 
     if request.method == "POST":
-        if "pdf_file" not in request.files:
-            return render_template("index.html", error="No file attached.")
-        file = request.files["pdf_file"]
-        if not file or file.filename == "":
-            return render_template("index.html", error="No file selected.")
-        if not allowed_file(file.filename):
-            return render_template("index.html", error="Only PDF files are supported.")
+        mode = request.form.get("mode", "single")   # "single" or "folder"
 
-        filename = secure_filename(file.filename)
-        pdf_path = os.path.join(UPLOAD_DIR, filename)
-        file.save(pdf_path)
+        # ── Collect uploaded files ─────────────────────────────────────────
+        if mode == "folder":
+            files = request.files.getlist("folder_files")
+        else:
+            f = request.files.get("pdf_file")
+            files = [f] if f else []
 
-        try:
-            annotations = extract_annotations(pdf_path)
-            save_files(annotations)
-        except Exception as exc:
-            return render_template("index.html", error=f"Processing error: {exc}")
+        # Filter to valid PDFs only
+        pdf_files = [f for f in files
+                     if f and f.filename and allowed_file(f.filename)]
+
+        if not pdf_files:
+            return render_template("index.html",
+                                   error="No valid PDF files found.")
+
+        # ── Save uploads & extract ─────────────────────────────────────────
+        all_annotations = []
+        errors          = []
+
+        for file in pdf_files:
+            safe_name = secure_filename(file.filename)
+            # Keep original name for display (strip path separators)
+            display_name = os.path.basename(file.filename.replace("\\", "/"))
+            pdf_path  = os.path.join(UPLOAD_DIR, safe_name)
+            file.save(pdf_path)
+
+            try:
+                annots = extract_annotations(pdf_path, filename=display_name)
+                all_annotations.extend(annots)
+                processed.append(display_name)
+            except Exception as exc:
+                errors.append(f"{display_name}: {exc}")
+
+        if not all_annotations and errors:
+            return render_template("index.html",
+                                   error="Errors: " + "; ".join(errors))
+
+        save_files(all_annotations)
+        annotations = all_annotations
 
         return render_template("index.html",
                                annotations=annotations,
-                               filename=filename,
-                               count=len(annotations))
+                               processed=processed,
+                               count=len(annotations),
+                               error="; ".join(errors) if errors else None)
 
     return render_template("index.html")
 
@@ -454,17 +424,19 @@ def index():
 @app.route("/download/csv")
 def download_csv():
     if not os.path.exists(CSV_PATH):
-        flash("No CSV yet — upload a PDF first.")
+        flash("No CSV yet — upload PDFs first.")
         return redirect(url_for("index"))
-    return send_file(CSV_PATH, as_attachment=True, download_name="annotations.csv")
+    return send_file(CSV_PATH, as_attachment=True,
+                     download_name="annotations.csv")
 
 
 @app.route("/download/json")
 def download_json():
     if not os.path.exists(JSON_PATH):
-        flash("No JSON yet — upload a PDF first.")
+        flash("No JSON yet — upload PDFs first.")
         return redirect(url_for("index"))
-    return send_file(JSON_PATH, as_attachment=True, download_name="annotations.json")
+    return send_file(JSON_PATH, as_attachment=True,
+                     download_name="annotations.json")
 
 
 if __name__ == "__main__":

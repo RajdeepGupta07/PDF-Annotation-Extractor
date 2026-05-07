@@ -7,436 +7,237 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
   <style>
-    /* ── Reset & Base ──────────────────────────────────────────────────── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg:         #0c0e13;
-      --surface:    #13161e;
-      --surface2:   #1a1e29;
-      --border:     #252a38;
-      --accent:     #6ee7b7;
-      --accent2:    #818cf8;
-      --accent3:    #f472b6;
-      --text:       #e2e8f0;
-      --muted:      #64748b;
-      --danger:     #f87171;
-      --font-head:  'Syne', sans-serif;
-      --font-mono:  'DM Mono', monospace;
-      --radius:     12px;
-      --radius-lg:  20px;
+      --bg:       #0c0e13;
+      --surface:  #13161e;
+      --surface2: #1a1e29;
+      --border:   #252a38;
+      --accent:   #6ee7b7;
+      --accent2:  #818cf8;
+      --accent3:  #f472b6;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --danger:   #f87171;
+      --warn:     #fbbf24;
+      --font-h:   'Syne', sans-serif;
+      --font-m:   'DM Mono', monospace;
+      --r:        12px;
+      --rl:       20px;
     }
-
-    html { scroll-behavior: smooth; }
 
     body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font-head);
-      min-height: 100vh;
-      overflow-x: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: var(--font-h); min-height: 100vh; overflow-x: hidden;
     }
-
-    /* ── Noise texture overlay ─────────────────────────────────────────── */
     body::before {
-      content: '';
-      position: fixed; inset: 0;
+      content:''; position:fixed; inset:0;
       background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
-      pointer-events: none; z-index: 0;
+      pointer-events:none; z-index:0;
     }
-
-    /* ── Grid background ───────────────────────────────────────────────── */
     body::after {
-      content: '';
-      position: fixed; inset: 0;
-      background-image:
-        linear-gradient(var(--border) 1px, transparent 1px),
-        linear-gradient(90deg, var(--border) 1px, transparent 1px);
-      background-size: 48px 48px;
-      opacity: 0.4;
-      pointer-events: none; z-index: 0;
+      content:''; position:fixed; inset:0;
+      background-image: linear-gradient(var(--border) 1px,transparent 1px),
+                        linear-gradient(90deg,var(--border) 1px,transparent 1px);
+      background-size: 48px 48px; opacity:.4; pointer-events:none; z-index:0;
     }
 
-    /* ── Layout ────────────────────────────────────────────────────────── */
-    .page-wrap {
-      position: relative; z-index: 1;
-      max-width: 860px;
-      margin: 0 auto;
-      padding: 48px 24px 80px;
-    }
+    .page-wrap { position:relative; z-index:1; max-width:1000px; margin:0 auto; padding:48px 24px 80px; }
 
-    /* ── Header ────────────────────────────────────────────────────────── */
-    header {
-      margin-bottom: 56px;
-      display: flex; align-items: flex-start; gap: 20px;
-    }
-    .logo-mark {
-      width: 52px; height: 52px;
-      background: linear-gradient(135deg, var(--accent), var(--accent2));
-      border-radius: 14px;
-      display: grid; place-items: center;
-      font-size: 24px; flex-shrink: 0;
-      box-shadow: 0 0 32px rgba(110,231,183,0.25);
-    }
-    header h1 {
-      font-size: clamp(1.6rem, 4vw, 2.4rem);
-      font-weight: 800;
-      line-height: 1.1;
-      letter-spacing: -0.03em;
-    }
-    header h1 span { color: var(--accent); }
-    header p {
-      margin-top: 6px;
-      color: var(--muted);
-      font-size: 0.9rem;
-      font-family: var(--font-mono);
-      font-weight: 400;
-    }
+    /* Header */
+    header { margin-bottom:48px; display:flex; align-items:flex-start; gap:20px; }
+    .logo { width:52px; height:52px; background:linear-gradient(135deg,var(--accent),var(--accent2)); border-radius:14px; display:grid; place-items:center; font-size:24px; flex-shrink:0; box-shadow:0 0 32px rgba(110,231,183,.25); }
+    header h1 { font-size:clamp(1.6rem,4vw,2.4rem); font-weight:800; line-height:1.1; letter-spacing:-.03em; }
+    header h1 span { color:var(--accent); }
+    header p { margin-top:6px; color:var(--muted); font-size:.9rem; font-family:var(--font-m); }
 
-    /* ── Card ──────────────────────────────────────────────────────────── */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 36px;
-      margin-bottom: 28px;
-    }
-    .card-title {
-      font-size: 0.75rem;
-      font-family: var(--font-mono);
-      text-transform: uppercase;
-      letter-spacing: 0.12em;
-      color: var(--muted);
-      margin-bottom: 20px;
-      display: flex; align-items: center; gap: 8px;
-    }
-    .card-title::after {
-      content: '';
-      flex: 1; height: 1px;
-      background: var(--border);
-    }
+    /* Card */
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--rl); padding:32px; margin-bottom:24px; animation:fadeUp .4s ease both; }
+    .card-title { font-size:.72rem; font-family:var(--font-m); text-transform:uppercase; letter-spacing:.12em; color:var(--muted); margin-bottom:20px; display:flex; align-items:center; gap:8px; }
+    .card-title::after { content:''; flex:1; height:1px; background:var(--border); }
 
-    /* ── Drop Zone ─────────────────────────────────────────────────────── */
-    #drop-zone {
-      border: 2px dashed var(--border);
-      border-radius: var(--radius);
-      padding: 52px 24px;
-      text-align: center;
-      cursor: pointer;
-      transition: border-color 0.2s, background 0.2s, transform 0.2s;
-      position: relative;
+    /* Mode tabs */
+    .mode-tabs { display:flex; gap:8px; margin-bottom:24px; }
+    .tab-btn {
+      flex:1; padding:11px 16px; border-radius:10px; border:1px solid var(--border);
+      background:var(--surface2); color:var(--muted); font-family:var(--font-h);
+      font-size:.85rem; font-weight:600; cursor:pointer;
+      transition:all .2s; display:flex; align-items:center; justify-content:center; gap:8px;
     }
-    #drop-zone:hover, #drop-zone.drag-over {
-      border-color: var(--accent);
-      background: rgba(110,231,183,0.04);
-      transform: scale(1.005);
-    }
-    #drop-zone.drag-over { background: rgba(110,231,183,0.08); }
+    .tab-btn.active { border-color:var(--accent); color:var(--accent); background:rgba(110,231,183,.08); }
+    .tab-btn:hover:not(.active) { border-color:var(--border); color:var(--text); }
 
-    #drop-zone input[type="file"] {
-      position: absolute; inset: 0;
-      opacity: 0; cursor: pointer;
-      width: 100%; height: 100%;
+    /* Drop zone */
+    .drop-zone {
+      border:2px dashed var(--border); border-radius:var(--r);
+      padding:44px 24px; text-align:center; cursor:pointer; position:relative;
+      transition:border-color .2s, background .2s, transform .15s;
     }
+    .drop-zone input[type="file"] { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+    .drop-zone:hover, .drop-zone.drag-over { border-color:var(--accent); background:rgba(110,231,183,.04); transform:scale(1.003); }
+    .drop-zone .di { font-size:2.5rem; display:block; margin-bottom:12px; }
+    .drop-zone h3 { font-size:1rem; font-weight:700; margin-bottom:4px; }
+    .drop-zone p  { font-family:var(--font-m); font-size:.78rem; color:var(--muted); }
+    .file-display { margin-top:12px; font-family:var(--font-m); font-size:.78rem; color:var(--accent); min-height:1.2em; }
 
-    .drop-icon {
-      font-size: 3rem;
-      display: block;
-      margin-bottom: 16px;
-      filter: grayscale(0.3);
+    /* Folder file list */
+    .folder-list {
+      margin-top:12px; max-height:140px; overflow-y:auto;
+      background:var(--surface2); border:1px solid var(--border);
+      border-radius:8px; padding:10px 14px;
+      font-family:var(--font-m); font-size:.75rem; color:var(--accent);
+      display:none; text-align:left;
     }
-    #drop-zone h3 {
-      font-size: 1.1rem; font-weight: 700;
-      margin-bottom: 6px;
-    }
-    #drop-zone p {
-      font-family: var(--font-mono);
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-    #file-name-display {
-      margin-top: 14px;
-      font-family: var(--font-mono);
-      font-size: 0.8rem;
-      color: var(--accent);
-      min-height: 1.2em;
-    }
+    .folder-list .fl-item { padding:2px 0; border-bottom:1px solid var(--border); }
+    .folder-list .fl-item:last-child { border-bottom:none; }
+    .folder-list .fl-count { color:var(--muted); margin-bottom:6px; font-weight:500; }
 
-    /* ── Submit button ─────────────────────────────────────────────────── */
+    /* Submit button */
     .btn-primary {
-      display: flex; align-items: center; justify-content: center; gap: 10px;
-      width: 100%;
-      margin-top: 20px;
-      padding: 16px 24px;
-      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
-      color: #0c0e13;
-      border: none; border-radius: var(--radius);
-      font-family: var(--font-head);
-      font-size: 0.95rem; font-weight: 700;
-      letter-spacing: 0.02em;
-      cursor: pointer;
-      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
-      box-shadow: 0 4px 24px rgba(110,231,183,0.2);
+      display:flex; align-items:center; justify-content:center; gap:10px;
+      width:100%; margin-top:18px; padding:15px 24px;
+      background:linear-gradient(135deg,var(--accent),var(--accent2));
+      color:#0c0e13; border:none; border-radius:var(--r);
+      font-family:var(--font-h); font-size:.95rem; font-weight:700; cursor:pointer;
+      transition:opacity .2s, transform .15s, box-shadow .2s;
+      box-shadow:0 4px 24px rgba(110,231,183,.2);
     }
-    .btn-primary:hover {
-      opacity: 0.9; transform: translateY(-1px);
-      box-shadow: 0 8px 32px rgba(110,231,183,0.3);
-    }
-    .btn-primary:active { transform: translateY(0); }
-    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn-primary:hover { opacity:.9; transform:translateY(-1px); box-shadow:0 8px 32px rgba(110,231,183,.3); }
+    .btn-primary:disabled { opacity:.4; cursor:not-allowed; transform:none; }
 
-    /* ── Loader ────────────────────────────────────────────────────────── */
-    #loader {
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      gap: 16px;
-      padding: 32px 0;
-      text-align: center;
-    }
-    .spinner {
-      width: 44px; height: 44px;
-      border: 3px solid var(--border);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    #loader p {
-      font-family: var(--font-mono);
-      font-size: 0.85rem;
-      color: var(--muted);
-      animation: pulse 1.4s ease-in-out infinite;
-    }
+    /* Loader */
+    #loader { display:none; flex-direction:column; align-items:center; gap:14px; padding:28px 0; text-align:center; }
+    .spinner { width:40px; height:40px; border:3px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    #loader p { font-family:var(--font-m); font-size:.82rem; color:var(--muted); animation:pulse 1.4s ease-in-out infinite; }
     @keyframes pulse { 0%,100%{opacity:.5} 50%{opacity:1} }
 
-    /* ── Success banner ────────────────────────────────────────────────── */
-    .success-banner {
-      background: linear-gradient(135deg, rgba(110,231,183,0.12), rgba(129,140,248,0.08));
-      border: 1px solid rgba(110,231,183,0.3);
-      border-radius: var(--radius);
-      padding: 20px 24px;
-      margin-bottom: 28px;
-      display: flex; align-items: center; gap: 14px;
-    }
-    .success-banner .badge {
-      background: var(--accent);
-      color: #0c0e13;
-      border-radius: 8px;
-      padding: 6px 14px;
-      font-size: 0.8rem; font-weight: 700;
-      white-space: nowrap;
-    }
-    .success-banner p { font-size: 0.9rem; color: var(--text); }
-    .success-banner strong { color: var(--accent); }
+    /* Banners */
+    .success-banner { background:linear-gradient(135deg,rgba(110,231,183,.1),rgba(129,140,248,.07)); border:1px solid rgba(110,231,183,.3); border-radius:var(--r); padding:18px 22px; margin-bottom:20px; display:flex; align-items:flex-start; gap:14px; flex-wrap:wrap; }
+    .success-banner .badge { background:var(--accent); color:#0c0e13; border-radius:8px; padding:5px 13px; font-size:.78rem; font-weight:700; white-space:nowrap; flex-shrink:0; }
+    .success-banner p { font-size:.88rem; color:var(--text); }
+    .success-banner strong { color:var(--accent); }
+    .processed-files { margin-top:8px; width:100%; display:flex; flex-wrap:wrap; gap:6px; }
+    .file-chip { background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:3px 10px; font-family:var(--font-m); font-size:.72rem; color:var(--muted); }
 
-    /* ── Error banner ──────────────────────────────────────────────────── */
-    .error-banner {
-      background: rgba(248,113,113,0.1);
-      border: 1px solid rgba(248,113,113,0.35);
-      border-radius: var(--radius);
-      padding: 16px 22px;
-      margin-bottom: 28px;
-      font-size: 0.88rem;
-      color: var(--danger);
-      display: flex; align-items: center; gap: 10px;
-    }
+    .error-banner { background:rgba(248,113,113,.1); border:1px solid rgba(248,113,113,.35); border-radius:var(--r); padding:14px 20px; margin-bottom:20px; font-size:.86rem; color:var(--danger); display:flex; align-items:center; gap:10px; }
+    .warn-banner  { background:rgba(251,191,36,.08); border:1px solid rgba(251,191,36,.3);  border-radius:var(--r); padding:12px 18px; margin-bottom:16px; font-size:.83rem; color:var(--warn); font-family:var(--font-m); }
 
-    /* ── Download buttons ──────────────────────────────────────────────── */
-    .download-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin-bottom: 28px;
-    }
-    @media (max-width: 480px) { .download-row { grid-template-columns: 1fr; } }
+    /* Download buttons */
+    .download-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:24px; }
+    @media(max-width:480px){.download-row{grid-template-columns:1fr;}}
+    .btn-dl { display:flex; align-items:center; justify-content:center; gap:10px; padding:14px 18px; border:1px solid var(--border); border-radius:var(--r); background:var(--surface2); color:var(--text); text-decoration:none; font-family:var(--font-h); font-size:.86rem; font-weight:600; transition:border-color .2s,background .2s,transform .15s; }
+    .btn-dl:hover { border-color:var(--accent2); background:rgba(129,140,248,.08); transform:translateY(-2px); }
+    .ext { font-family:var(--font-m); font-size:.68rem; padding:2px 7px; border-radius:5px; }
+    .btn-dl.csv .ext { background:rgba(110,231,183,.2); color:var(--accent); }
+    .btn-dl.json .ext { background:rgba(244,114,182,.2); color:var(--accent3); }
 
-    .btn-download {
-      display: flex; align-items: center; justify-content: center; gap: 10px;
-      padding: 15px 20px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--surface2);
-      color: var(--text);
-      text-decoration: none;
-      font-family: var(--font-head);
-      font-size: 0.88rem; font-weight: 600;
-      transition: border-color 0.2s, background 0.2s, transform 0.15s;
-    }
-    .btn-download:hover {
-      border-color: var(--accent2);
-      background: rgba(129,140,248,0.08);
-      transform: translateY(-2px);
-    }
-    .btn-download .ext-badge {
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      padding: 2px 7px;
-      border-radius: 5px;
-      font-weight: 500;
-    }
-    .btn-download.csv .ext-badge { background: rgba(110,231,183,0.2); color: var(--accent); }
-    .btn-download.json .ext-badge { background: rgba(244,114,182,0.2); color: var(--accent3); }
+    /* Table */
+    .table-wrap { overflow-x:auto; border-radius:var(--r); border:1px solid var(--border); }
+    table { width:100%; border-collapse:collapse; font-size:.82rem; }
+    thead th { background:var(--surface2); padding:11px 14px; text-align:left; font-family:var(--font-m); font-size:.68rem; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); white-space:nowrap; border-bottom:1px solid var(--border); }
+    tbody tr { border-bottom:1px solid var(--border); transition:background .15s; }
+    tbody tr:last-child { border-bottom:none; }
+    tbody tr:hover { background:var(--surface2); }
+    tbody td { padding:10px 14px; vertical-align:top; line-height:1.55; }
 
-    /* ── Annotations table ─────────────────────────────────────────────── */
-    .table-wrap {
-      overflow-x: auto;
-      border-radius: var(--radius);
-      border: 1px solid var(--border);
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.84rem;
-    }
-    thead th {
-      background: var(--surface2);
-      padding: 12px 16px;
-      text-align: left;
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--muted);
-      white-space: nowrap;
-      border-bottom: 1px solid var(--border);
-    }
-    tbody tr {
-      border-bottom: 1px solid var(--border);
-      transition: background 0.15s;
-    }
-    tbody tr:last-child { border-bottom: none; }
-    tbody tr:hover { background: var(--surface2); }
-    tbody td {
-      padding: 12px 16px;
-      vertical-align: top;
-      line-height: 1.5;
-    }
-    td.page-col {
-      font-family: var(--font-mono);
-      color: var(--muted);
-      font-size: 0.82rem;
-      width: 52px;
-    }
-    td.label-col { width: 120px; }
+    /* Group header row — shown when filename changes */
+    .group-row td { background:rgba(110,231,183,.06); border-top:2px solid rgba(110,231,183,.2); padding:7px 14px; }
+    .group-row .fname { font-family:var(--font-m); font-size:.78rem; color:var(--accent); font-weight:500; display:flex; align-items:center; gap:8px; }
+    .group-row .fname::before { content:'📄'; font-size:.9rem; }
 
-    /* Annotation type chips */
-    .chip {
-      display: inline-block;
-      padding: 3px 10px;
-      border-radius: 20px;
-      font-size: 0.74rem;
-      font-weight: 600;
-      font-family: var(--font-mono);
-      white-space: nowrap;
-    }
-    .chip-highlight  { background: rgba(251,191,36,0.15);  color: #fbbf24; }
-    .chip-underline  { background: rgba(129,140,248,0.15); color: var(--accent2); }
-    .chip-squiggly   { background: rgba(244,114,182,0.15); color: var(--accent3); }
-    .chip-comment    { background: rgba(110,231,183,0.15); color: var(--accent); }
-    .chip-strikeout  { background: rgba(248,113,113,0.15); color: var(--danger); }
-    .chip-free-text  { background: rgba(167,139,250,0.15); color: #a78bfa; }
-    .chip-default    { background: rgba(100,116,139,0.15); color: var(--muted); }
+    td.page-col  { font-family:var(--font-m); color:var(--muted); font-size:.78rem; width:46px; }
+    td.label-col { width:100px; }
+    .chip { display:inline-block; padding:3px 10px; border-radius:20px; font-size:.72rem; font-weight:600; font-family:var(--font-m); background:rgba(110,231,183,.15); color:var(--accent); }
+    td.text-col  { font-family:var(--font-m); font-size:.79rem; color:#94a3b8; word-break:break-word; }
 
-    td.text-col {
-      font-family: var(--font-mono);
-      font-size: 0.8rem;
-      color: #94a3b8;
-      max-width: 380px;
-      word-break: break-word;
-    }
+    .empty-state { text-align:center; padding:44px 24px; }
+    .empty-state span { font-size:2.2rem; display:block; margin-bottom:10px; }
+    .empty-state p { color:var(--muted); font-family:var(--font-m); font-size:.82rem; }
 
-    /* ── Empty state ───────────────────────────────────────────────────── */
-    .empty-state {
-      text-align: center;
-      padding: 48px 24px;
-    }
-    .empty-state span { font-size: 2.5rem; display: block; margin-bottom: 12px; }
-    .empty-state p {
-      color: var(--muted);
-      font-family: var(--font-mono);
-      font-size: 0.85rem;
-    }
+    footer { margin-top:60px; text-align:center; font-family:var(--font-m); font-size:.74rem; color:var(--muted); }
+    footer a { color:var(--accent); text-decoration:none; }
 
-    /* ── Footer ────────────────────────────────────────────────────────── */
-    footer {
-      margin-top: 64px;
-      text-align: center;
-      font-family: var(--font-mono);
-      font-size: 0.76rem;
-      color: var(--muted);
-    }
-    footer a { color: var(--accent); text-decoration: none; }
-
-    /* ── Animations ────────────────────────────────────────────────────── */
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(16px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-    .card, .success-banner, .error-banner, .download-row {
-      animation: fadeUp 0.4s ease both;
-    }
-    .card:nth-child(2) { animation-delay: 0.05s; }
-    .card:nth-child(3) { animation-delay: 0.1s; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+    .card { animation:fadeUp .35s ease both; }
+    .card:nth-child(2){animation-delay:.05s} .card:nth-child(3){animation-delay:.1s}
   </style>
 </head>
 <body>
 <div class="page-wrap">
 
-  <!-- Header -->
   <header>
-    <div class="logo-mark">📎</div>
+    <div class="logo">📎</div>
     <div>
       <h1>PDF <span>Annotation</span> Extractor</h1>
-      <p>// highlight · underline · squiggly · sticky notes → CSV + JSON</p>
+      <p>// Single PDF or entire folder → CSV + JSON</p>
     </div>
   </header>
 
-  <!-- Error Banner -->
   {% if error %}
-  <div class="error-banner">
-    <span>⚠</span> {{ error }}
-  </div>
+  <div class="error-banner"><span>⚠</span> {{ error }}</div>
   {% endif %}
 
-  <!-- Success Banner -->
   {% if annotations is not none %}
   <div class="success-banner">
     <div class="badge">✓ Done</div>
-    <p>Extracted <strong>{{ count }} annotation{{ 's' if count != 1 else '' }}</strong> from <strong>{{ filename }}</strong></p>
+    <div>
+      <p>Extracted <strong>{{ count }} annotation{{ 's' if count != 1 else '' }}</strong> from <strong>{{ processed|length }} file{{ 's' if processed|length != 1 else '' }}</strong></p>
+      {% if processed %}
+      <div class="processed-files">
+        {% for fname in processed %}
+        <span class="file-chip">{{ fname }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
   </div>
-
-  <!-- Download Buttons -->
   <div class="download-row">
-    <a href="/download/csv" class="btn-download csv">
-      <span>↓</span>
-      Download Annotations
-      <span class="ext-badge">CSV</span>
-    </a>
-    <a href="/download/json" class="btn-download json">
-      <span>↓</span>
-      Download Annotations
-      <span class="ext-badge">JSON</span>
-    </a>
+    <a href="/download/csv"  class="btn-dl csv" ><span>↓</span> Download Annotations <span class="ext">CSV</span></a>
+    <a href="/download/json" class="btn-dl json"><span>↓</span> Download Annotations <span class="ext">JSON</span></a>
   </div>
   {% endif %}
 
   <!-- Upload Card -->
   <div class="card">
-    <div class="card-title">01 — Upload PDF</div>
+    <div class="card-title">01 — Upload</div>
+
+    <!-- Mode selector -->
+    <div class="mode-tabs">
+      <button type="button" class="tab-btn active" id="tab-single" onclick="switchMode('single')">
+        📄 Single PDF
+      </button>
+      <button type="button" class="tab-btn" id="tab-folder" onclick="switchMode('folder')">
+        📁 Folder (multiple PDFs)
+      </button>
+    </div>
+
     <form id="upload-form" method="POST" enctype="multipart/form-data">
-      <div id="drop-zone">
-        <input type="file" id="pdf-input" name="pdf_file" accept=".pdf" required />
-        <span class="drop-icon">📄</span>
+      <input type="hidden" name="mode" id="mode-input" value="single" />
+
+      <!-- Single PDF drop zone -->
+      <div id="zone-single" class="drop-zone">
+        <input type="file" id="single-input" name="pdf_file" accept=".pdf" />
+        <span class="di">📄</span>
         <h3>Drop your PDF here</h3>
-        <p>or click to browse · max 50 MB</p>
-        <div id="file-name-display"></div>
+        <p>or click to browse · max 500 MB</p>
+        <div class="file-display" id="single-display"></div>
       </div>
 
-      <!-- Loader (hidden by default) -->
+      <!-- Folder drop zone -->
+      <div id="zone-folder" class="drop-zone" style="display:none;">
+        <input type="file" id="folder-input" name="folder_files" accept=".pdf" multiple webkitdirectory />
+        <span class="di">📁</span>
+        <h3>Select your folder</h3>
+        <p>click to browse and choose a folder containing PDFs</p>
+        <div class="file-display" id="folder-display"></div>
+        <div class="folder-list" id="folder-list"></div>
+      </div>
+
       <div id="loader">
         <div class="spinner"></div>
-        <p>Extracting annotations…</p>
+        <p id="loader-msg">Processing PDFs…</p>
       </div>
 
       <button type="submit" class="btn-primary" id="submit-btn">
@@ -455,28 +256,37 @@
       <table>
         <thead>
           <tr>
+            <th>File</th>
             <th>Page</th>
-            <th>Type</th>
+            <th>Label</th>
             <th>Text / Content</th>
           </tr>
         </thead>
         <tbody>
+          {% set ns = namespace(prev_file='') %}
           {% for ann in annotations %}
-          <tr>
-            <td class="page-col">{{ ann.page }}</td>
-            <td class="label-col">
-              {% if ann.label %}
-                <span class="chip chip-comment">{{ ann.label }}</span>
-              {% endif %}
-            </td>
-            <td class="text-col">
-              {% if ann.text %}
-                {{ ann.text }}
-              {% else %}
-                <span style="color:var(--muted);font-style:italic;font-size:0.78rem;">—</span>
-              {% endif %}
-            </td>
-          </tr>
+            {% if ann.filename != ns.prev_file %}
+              <tr class="group-row">
+                <td colspan="4"><div class="fname">{{ ann.filename }}</div></td>
+              </tr>
+              {% set ns.prev_file = ann.filename %}
+            {% endif %}
+            <tr>
+              <td class="page-col">{{ ann.filename }}</td>
+              <td class="page-col">{{ ann.page }}</td>
+              <td class="label-col">
+                {% if ann.label %}
+                  <span class="chip">{{ ann.label }}</span>
+                {% endif %}
+              </td>
+              <td class="text-col">
+                {% if ann.text %}
+                  {{ ann.text }}
+                {% else %}
+                  <span style="color:var(--muted);font-style:italic;font-size:.76rem;">—</span>
+                {% endif %}
+              </td>
+            </tr>
           {% endfor %}
         </tbody>
       </table>
@@ -484,7 +294,7 @@
     {% else %}
     <div class="empty-state">
       <span>🔍</span>
-      <p>No supported annotations found in this PDF.</p>
+      <p>No supported annotations found in the uploaded PDF(s).</p>
     </div>
     {% endif %}
   </div>
@@ -492,56 +302,88 @@
 
   <footer>
     Built with <a href="https://flask.palletsprojects.com/" target="_blank">Flask</a>
-    + <a href="https://pymupdf.readthedocs.io/" target="_blank">PyMuPDF</a>
+    + <a href="https://pikepdf.readthedocs.io/" target="_blank">pikepdf</a>
+    + <a href="https://tesseract-ocr.github.io/" target="_blank">Tesseract OCR</a>
   </footer>
 </div>
 
 <script>
-  const dropZone  = document.getElementById('drop-zone');
-  const fileInput = document.getElementById('pdf-input');
-  const display   = document.getElementById('file-name-display');
-  const form      = document.getElementById('upload-form');
-  const loader    = document.getElementById('loader');
-  const submitBtn = document.getElementById('submit-btn');
-  const dropIcon  = dropZone.querySelector('.drop-icon');
-  const dropH3    = dropZone.querySelector('h3');
-  const dropP     = dropZone.querySelector('p');
+  // ── Mode switching ──────────────────────────────────────────────────────────
+  function switchMode(mode) {
+    const isSingle = mode === 'single';
+    document.getElementById('mode-input').value = mode;
+    document.getElementById('tab-single').classList.toggle('active', isSingle);
+    document.getElementById('tab-folder').classList.toggle('active', !isSingle);
+    document.getElementById('zone-single').style.display = isSingle ? '' : 'none';
+    document.getElementById('zone-folder').style.display = isSingle ? 'none' : '';
 
-  // Show chosen file name
-  fileInput.addEventListener('change', () => {
-    if (fileInput.files.length > 0) {
-      const name = fileInput.files[0].name;
-      display.textContent = '✓ ' + name;
-      dropIcon.textContent = '✅';
+    // Reset required attribute
+    document.getElementById('single-input').required = isSingle;
+  }
+  // initialise
+  switchMode('single');
+
+  // ── Single file display ─────────────────────────────────────────────────────
+  document.getElementById('single-input').addEventListener('change', function() {
+    const disp = document.getElementById('single-display');
+    if (this.files.length > 0) {
+      disp.textContent = '✓ ' + this.files[0].name;
+      document.querySelector('#zone-single .di').textContent = '✅';
     }
   });
 
-  // Drag-and-drop
-  ['dragenter','dragover'].forEach(evt =>
-    dropZone.addEventListener(evt, e => { e.preventDefault(); dropZone.classList.add('drag-over'); })
-  );
-  ['dragleave','drop'].forEach(evt =>
-    dropZone.addEventListener(evt, e => { e.preventDefault(); dropZone.classList.remove('drag-over'); })
-  );
-  dropZone.addEventListener('drop', e => {
-    const files = e.dataTransfer.files;
-    if (files.length > 0 && files[0].name.endsWith('.pdf')) {
-      fileInput.files = files;
-      display.textContent = '✓ ' + files[0].name;
-      dropIcon.textContent = '✅';
+  // ── Folder file display ─────────────────────────────────────────────────────
+  document.getElementById('folder-input').addEventListener('change', function() {
+    const files = Array.from(this.files).filter(f => f.name.endsWith('.pdf'));
+    const disp  = document.getElementById('folder-display');
+    const list  = document.getElementById('folder-list');
+
+    if (files.length === 0) {
+      disp.textContent = '⚠ No PDF files found in selected folder';
+      disp.style.color = 'var(--danger)';
+      list.style.display = 'none';
+      return;
+    }
+
+    disp.textContent = '';
+    document.querySelector('#zone-folder .di').textContent = '✅';
+
+    list.style.display = 'block';
+    list.innerHTML = `<div class="fl-item fl-count">📂 ${files.length} PDF file${files.length !== 1 ? 's' : ''} found</div>` +
+      files.map(f => `<div class="fl-item">• ${f.name}</div>`).join('');
+  });
+
+  // ── Drag and drop for both zones ────────────────────────────────────────────
+  ['zone-single','zone-folder'].forEach(id => {
+    const zone = document.getElementById(id);
+    ['dragenter','dragover'].forEach(e =>
+      zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('drag-over'); })
+    );
+    ['dragleave','drop'].forEach(e =>
+      zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('drag-over'); })
+    );
+  });
+
+  // ── Loading indicator ───────────────────────────────────────────────────────
+  document.getElementById('upload-form').addEventListener('submit', function() {
+    const mode = document.getElementById('mode-input').value;
+
+    // Validate
+    if (mode === 'single') {
+      const f = document.getElementById('single-input');
+      if (!f.files.length) return;
     } else {
-      display.textContent = '⚠ Please drop a PDF file';
-      display.style.color = 'var(--danger)';
+      const f = document.getElementById('folder-input');
+      const pdfs = Array.from(f.files).filter(x => x.name.endsWith('.pdf'));
+      if (!pdfs.length) return;
+      const msg = document.getElementById('loader-msg');
+      msg.textContent = `Processing ${pdfs.length} PDF${pdfs.length !== 1 ? 's' : ''}…`;
     }
-  });
 
-  // Show loader on submit
-  form.addEventListener('submit', () => {
-    if (fileInput.files.length > 0) {
-      submitBtn.style.display = 'none';
-      loader.style.display    = 'flex';
-      dropZone.style.pointerEvents = 'none';
-    }
+    document.getElementById('submit-btn').style.display = 'none';
+    document.getElementById('loader').style.display     = 'flex';
+    document.getElementById('zone-single').style.pointerEvents = 'none';
+    document.getElementById('zone-folder').style.pointerEvents = 'none';
   });
 </script>
 </body>
